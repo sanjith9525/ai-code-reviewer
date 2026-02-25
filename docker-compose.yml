@@ -1,0 +1,30 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    container_name: ai-code-reviewer
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LITELLM_API_BASE=${LITELLM_API_BASE:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - DEFAULT_PROFILE=${DEFAULT_PROFILE:-general}
+      - DB_PATH=/data/reviews.db
+      - API_DEBUG=${API_DEBUG:-false}
+    volumes:
+      - reviewer_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  reviewer_data:
+    driver: local

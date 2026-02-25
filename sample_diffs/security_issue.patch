@@ -1,0 +1,55 @@
+diff --git a/src/user_service.py b/src/user_service.py
+index aabbcc..ddeeff 100644
+--- a/src/user_service.py
++++ b/src/user_service.py
+@@ -1,10 +1,42 @@
++import os
++import subprocess
+ from flask import Flask, request, jsonify
++import sqlite3
+
+ app = Flask(__name__)
++DATABASE = "users.db"
++
++# ISSUE: Hardcoded credentials
++ADMIN_PASSWORD = "admin123"
++SECRET_TOKEN = "super-secret-token-do-not-share"
+
+-def get_user(user_id: int):
+-    query = "SELECT * FROM users WHERE id = ?"
+-    return db.execute(query, (user_id,)).fetchone()
++def get_user(user_id: str):
++    # ISSUE: SQL injection — user input interpolated directly
++    conn = sqlite3.connect(DATABASE)
++    query = f"SELECT * FROM users WHERE id = {user_id}"
++    return conn.execute(query).fetchone()
+
+-def run_report(report_name: str):
+-    allowed = ["summary", "detail", "audit"]
+-    if report_name not in allowed:
+-        raise ValueError(f"Invalid report: {report_name}")
+-    return generate_report(report_name)
++def run_command(cmd: str):
++    # ISSUE: Command injection — arbitrary shell command execution
++    result = subprocess.run(cmd, shell=True, capture_output=True)
++    return result.stdout.decode()
++
++@app.route("/user/<user_id>")
++def user_endpoint(user_id):
++    # ISSUE: No authentication on sensitive endpoint
++    user = get_user(user_id)
++    return jsonify(user)
++
++@app.route("/run")
++def run_endpoint():
++    # ISSUE: Arbitrary command execution via query parameter
++    cmd = request.args.get("cmd", "")
++    output = run_command(cmd)
++    return output
++
++@app.route("/admin/users")
++def list_all_users():
++    # ISSUE: Broken access control — no auth check
++    conn = sqlite3.connect(DATABASE)
++    users = conn.execute("SELECT * FROM users").fetchall()
++    return jsonify([dict(u) for u in users])
